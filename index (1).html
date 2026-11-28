@@ -1,0 +1,1544 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>MANAJEMEN-XR | Simulasi WebVR/AR & GenAI Pengantar Ilmu Manajemen</title>
+  <style>
+    :root {
+      --bg-dark: #090d16;
+      --panel-bg: rgba(13, 20, 36, 0.88);
+      --panel-border: rgba(56, 189, 248, 0.35);
+      --accent-cyan: #38bdf8;
+      --accent-emerald: #10b981;
+      --accent-amber: #f59e0b;
+      --accent-rose: #f43f5e;
+      --accent-violet: #8b5cf6;
+      --text-main: #f1f5f9;
+      --text-muted: #94a3b8;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+    }
+
+    body {
+      background-color: var(--bg-dark);
+      color: var(--text-main);
+      overflow: hidden;
+      width: 100vw;
+      height: 100vh;
+      user-select: none;
+    }
+
+    /* AR Camera Background Video (hidden unless AR Camera Mode active) */
+    #ar-video {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      object-fit: cover;
+      z-index: 0;
+      display: none;
+    }
+
+    /* Three.js Canvas Container */
+    #canvas-container {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+
+    /* Top Navigation & Mission HUD */
+    #top-hud {
+      position: fixed;
+      top: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 10px;
+      pointer-events: none;
+    }
+
+    .hud-card {
+      background: var(--panel-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 1px solid var(--panel-border);
+      border-radius: 12px;
+      padding: 10px 16px;
+      pointer-events: auto;
+      box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+    }
+
+    .brand-title {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge-xr {
+      background: linear-gradient(135deg, var(--accent-cyan), var(--accent-violet));
+      color: #fff;
+      font-weight: 800;
+      font-size: 11px;
+      padding: 3px 8px;
+      border-radius: 6px;
+      letter-spacing: 0.5px;
+    }
+
+    .brand-title h1 {
+      font-size: 15px;
+      font-weight: 700;
+      letter-spacing: 0.3px;
+    }
+
+    .brand-title p {
+      font-size: 11px;
+      color: var(--text-muted);
+    }
+
+    .hud-metrics {
+      display: flex;
+      align-items: center;
+      gap: 14px;
+      flex-wrap: wrap;
+    }
+
+    .metric-pill {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      min-width: 68px;
+    }
+
+    .metric-label {
+      font-size: 10px;
+      text-transform: uppercase;
+      color: var(--text-muted);
+      letter-spacing: 0.5px;
+    }
+
+    .metric-val {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--accent-cyan);
+    }
+
+    .mode-controls {
+      display: flex;
+      gap: 8px;
+      align-items: center;
+    }
+
+    button {
+      cursor: pointer;
+      border: none;
+      border-radius: 8px;
+      font-weight: 600;
+      transition: all 0.2s ease;
+    }
+
+    .btn-mode {
+      background: rgba(30, 41, 59, 0.9);
+      color: var(--text-main);
+      border: 1px solid rgba(148, 163, 184, 0.3);
+      padding: 7px 12px;
+      font-size: 12px;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-mode:hover {
+      border-color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.15);
+    }
+
+    .btn-mode.active {
+      background: linear-gradient(135deg, #0284c7, #2563eb);
+      border-color: #7dd3fc;
+      color: #fff;
+    }
+
+    .btn-ai {
+      background: linear-gradient(135deg, #7c3aed, #db2777);
+      color: #fff;
+      padding: 8px 14px;
+      font-size: 12px;
+      box-shadow: 0 4px 15px rgba(124, 58, 237, 0.4);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .btn-ai:hover {
+      transform: translateY(-1px);
+      box-shadow: 0 6px 20px rgba(219, 39, 119, 0.5);
+    }
+
+    /* Left Panel: GenAI Scenario & Mission Progress */
+    #left-panel {
+      position: fixed;
+      top: 82px;
+      left: 12px;
+      width: 330px;
+      max-height: calc(100vh - 155px);
+      overflow-y: auto;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .section-tag {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.8px;
+      color: var(--accent-cyan);
+      margin-bottom: 4px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .scenario-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: #fff;
+      margin-bottom: 6px;
+      line-height: 1.35;
+    }
+
+    .scenario-desc {
+      font-size: 12px;
+      color: #cbd5e1;
+      line-height: 1.5;
+      margin-bottom: 10px;
+    }
+
+    .ai-visual-mutation {
+      background: rgba(139, 92, 246, 0.14);
+      border-left: 3px solid var(--accent-violet);
+      padding: 8px 10px;
+      border-radius: 6px;
+      font-size: 11px;
+      color: #e2e8f0;
+      margin-bottom: 8px;
+    }
+
+    .station-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .station-btn {
+      background: rgba(30, 41, 59, 0.75);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      border-radius: 9px;
+      padding: 9px 12px;
+      text-align: left;
+      color: var(--text-main);
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+
+    .station-btn:hover {
+      border-color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.12);
+    }
+
+    .station-btn.selected {
+      border-color: var(--accent-cyan);
+      background: rgba(56, 189, 248, 0.2);
+      box-shadow: inset 0 0 12px rgba(56, 189, 248, 0.2);
+    }
+
+    .station-btn.completed {
+      border-color: rgba(16, 185, 129, 0.55);
+    }
+
+    .st-info h4 {
+      font-size: 12.5px;
+      font-weight: 700;
+    }
+
+    .st-info span {
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+
+    .st-status {
+      font-size: 11px;
+      padding: 2px 7px;
+      border-radius: 12px;
+      background: rgba(148, 163, 184, 0.2);
+      color: #cbd5e1;
+    }
+
+    .st-status.done {
+      background: rgba(16, 185, 129, 0.25);
+      color: #34d399;
+      font-weight: 700;
+    }
+
+    /* Right Panel: Active 3D Interaction & Decision Manipulator */
+    #right-panel {
+      position: fixed;
+      top: 82px;
+      right: 12px;
+      width: 360px;
+      max-height: calc(100vh - 155px);
+      overflow-y: auto;
+      z-index: 10;
+    }
+
+    .control-group {
+      margin-top: 10px;
+      margin-bottom: 12px;
+    }
+
+    .control-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 12px;
+      font-weight: 600;
+      margin-bottom: 5px;
+      color: #e2e8f0;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--accent-cyan);
+      cursor: pointer;
+    }
+
+    .option-cards {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+      margin-top: 6px;
+    }
+
+    .opt-card {
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(148, 163, 184, 0.25);
+      border-radius: 8px;
+      padding: 9px 11px;
+      cursor: pointer;
+      transition: all 0.18s ease;
+    }
+
+    .opt-card:hover {
+      border-color: var(--accent-cyan);
+    }
+
+    .opt-card.chosen {
+      border-color: var(--accent-emerald);
+      background: rgba(16, 185, 129, 0.16);
+    }
+
+    .opt-card strong {
+      display: block;
+      font-size: 12px;
+      color: #fff;
+      margin-bottom: 2px;
+    }
+
+    .opt-card small {
+      font-size: 11px;
+      color: var(--text-muted);
+      line-height: 1.35;
+      display: block;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 10px;
+      background: linear-gradient(135deg, #0ea5e9, #10b981);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 700;
+      margin-top: 8px;
+      box-shadow: 0 4px 14px rgba(14, 165, 233, 0.35);
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.08);
+    }
+
+    .ai-feedback-box {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 9px;
+      background: rgba(15, 23, 42, 0.92);
+      border: 1px solid rgba(56, 189, 248, 0.4);
+      font-size: 12px;
+      line-height: 1.5;
+      display: none;
+    }
+
+    /* Bottom Bar: 3D Camera & Time Guide */
+    #bottom-bar {
+      position: fixed;
+      bottom: 12px;
+      left: 12px;
+      right: 12px;
+      z-index: 10;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      pointer-events: none;
+    }
+
+    .bottom-pill {
+      background: var(--panel-bg);
+      backdrop-filter: blur(10px);
+      border: 1px solid var(--panel-border);
+      border-radius: 10px;
+      padding: 7px 14px;
+      font-size: 11.5px;
+      color: #cbd5e1;
+      pointer-events: auto;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+
+    /* Modals (Welcome Guide, API Key Config, Final Evaluation Report) */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(3, 7, 18, 0.82);
+      backdrop-filter: blur(8px);
+      z-index: 50;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      padding: 16px;
+    }
+
+    .modal-box {
+      background: #0f172a;
+      border: 1px solid rgba(56, 189, 248, 0.45);
+      border-radius: 16px;
+      max-width: 640px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.7);
+    }
+
+    .modal-box h2 {
+      font-size: 20px;
+      margin-bottom: 8px;
+      background: linear-gradient(90deg, #38bdf8, #34d399);
+      -webkit-background-clip: text;
+      -webkit-text-fill-color: transparent;
+    }
+
+    .modal-box p {
+      font-size: 13px;
+      color: #cbd5e1;
+      line-height: 1.55;
+      margin-bottom: 12px;
+    }
+
+    .grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin: 12px 0;
+    }
+
+    .feature-item {
+      background: rgba(30, 41, 59, 0.7);
+      border: 1px solid rgba(148, 163, 184, 0.2);
+      padding: 10px;
+      border-radius: 10px;
+      font-size: 12px;
+    }
+
+    .feature-item strong {
+      color: var(--accent-cyan);
+      display: block;
+      margin-bottom: 3px;
+    }
+
+    .input-field {
+      width: 100%;
+      padding: 9px 12px;
+      border-radius: 8px;
+      border: 1px solid rgba(148, 163, 184, 0.35);
+      background: #1e293b;
+      color: #fff;
+      font-size: 12.5px;
+      margin-top: 4px;
+      margin-bottom: 10px;
+    }
+
+    /* Floating 3D Labels */
+    .label-3d {
+      position: fixed;
+      z-index: 5;
+      background: rgba(15, 23, 42, 0.85);
+      border: 1px solid rgba(56, 189, 248, 0.6);
+      color: #fff;
+      padding: 4px 10px;
+      border-radius: 20px;
+      font-size: 11px;
+      font-weight: 700;
+      pointer-events: auto;
+      cursor: pointer;
+      transform: translate(-50%, -50%);
+      white-space: nowrap;
+      box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+      transition: transform 0.15s ease, background 0.15s ease;
+    }
+
+    .label-3d:hover {
+      background: #0284c7;
+      transform: translate(-50%, -50%) scale(1.08);
+    }
+
+    /* Responsive adjustments */
+    @media (max-width: 960px) {
+      #left-panel {
+        width: 260px;
+      }
+      #right-panel {
+        width: 290px;
+      }
+    }
+    @media (max-width: 720px) {
+      #left-panel, #right-panel {
+        position: static;
+        width: calc(100vw - 24px);
+        max-height: none;
+        margin: 8px 12px;
+      }
+      body {
+        overflow-y: auto;
+      }
+      #canvas-container {
+        height: 55vh;
+        position: relative;
+      }
+    }
+  </style>
+  <!-- Three.js & OrbitControls via Reliable CDN -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+</head>
+<body>
+
+  <!-- Live Smartphone / Webcam AR Overlay -->
+  <video id="ar-video" autoplay playsinline muted></video>
+
+  <!-- 3D WebVR / WebAR Interactive Viewport -->
+  <div id="canvas-container"></div>
+
+  <!-- 3D Hotspot Floating Labels -->
+  <div id="label-planning" class="label-3d" onclick="selectStation(0)">1. Planning & Alokasi</div>
+  <div id="label-organizing" class="label-3d" onclick="selectStation(1)">2. Organizing & Struktur</div>
+  <div id="label-actuating" class="label-3d" onclick="selectStation(2)">3. Actuating & Integritas</div>
+  <div id="label-controlling" class="label-3d" onclick="selectStation(3)">4. Controlling & Audit</div>
+
+  <!-- Top Navigation & Real-Time POAC Telemetry -->
+  <header id="top-hud">
+    <div class="hud-card brand-title">
+      <span class="badge-xr">WebXR + GenAI</span>
+      <div>
+        <h1>MANAJEMEN-XR: Ruang Komando POAC 3D</h1>
+        <p>Mata Kuliah: Pengantar Ilmu Manajemen • Durasi Target: 15–20 Menit</p>
+      </div>
+    </div>
+
+    <div class="hud-card hud-metrics">
+      <div class="metric-pill">
+        <span class="metric-label">Efisiensi</span>
+        <span class="metric-val" id="val-eff">70%</span>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">Moral Tim</span>
+        <span class="metric-val" id="val-morale" style="color:#34d399;">72%</span>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">Integritas</span>
+        <span class="metric-val" id="val-integrity" style="color:#a78bfa;">80%</span>
+      </div>
+      <div class="metric-pill">
+        <span class="metric-label">Waktu Belajar</span>
+        <span class="metric-val" id="val-timer" style="color:#fbbf24;">00:00</span>
+      </div>
+    </div>
+
+    <div class="hud-card mode-controls">
+      <button class="btn-mode active" id="btn-vr-mode" onclick="setViewMode('vr')">🌐 3D / VR</button>
+      <button class="btn-mode" id="btn-ar-mode" onclick="setViewMode('ar')">📱 Mode AR Kamera</button>
+      <button class="btn-ai" onclick="generateNewAIScenario()">✨ GenAI Kasus Baru</button>
+    </div>
+  </header>
+
+  <!-- Left Panel: GenAI Scenario Generator & 4 Interactive Stations -->
+  <aside id="left-panel" class="hud-card">
+    <div class="section-tag">
+      <span>🤖 Skenario Aktif (GenAI Engine)</span>
+      <span id="scenario-code" style="color:#f59e0b;">#SCN-01</span>
+    </div>
+    <div class="scenario-title" id="scn-title">Krisis Ekspansi & Dilema Etika PT Nusantara Kopi</div>
+    <div class="scenario-desc" id="scn-desc">
+      Perusahaan mengalami lonjakan permintaan ekspor 140%, namun kapasitas pabrik terbatas, karyawan mulai kelelahan (burnout), dan pemasok menawarkan jalan pintas bahan baku non-sertifikasi.
+    </div>
+    <div class="ai-visual-mutation" id="scn-visual-cue">
+      <strong>Mutasi Visual 3D:</strong> Menara Produksi (Utara) berstatus beban tinggi (kuning), aliran koordinasi antar-divisi melambat.
+    </div>
+
+    <div class="section-tag" style="margin-top:6px;">
+      <span>📍 4 Titik Interaksi Objek 3D</span>
+      <span id="progress-text">0/4 Selesai</span>
+    </div>
+    <div class="station-list">
+      <button class="station-btn selected" id="st-btn-0" onclick="selectStation(0)">
+        <div class="st-info">
+          <h4>1. Planning & Keputusan Strategis</h4>
+          <span>Manipulasi pilar anggaran & target SMART</span>
+        </div>
+        <span class="st-status" id="st-status-0">Aktif</span>
+      </button>
+
+      <button class="station-btn" id="st-btn-1" onclick="selectStation(1)">
+        <div class="st-info">
+          <h4>2. Organizing & Arsitektur Tim</h4>
+          <span>Konfigurasi node struktur & rentang kendali</span>
+        </div>
+        <span class="st-status" id="st-status-1">Menunggu</span>
+      </button>
+
+      <button class="station-btn" id="st-btn-2" onclick="selectStation(2)">
+        <div class="st-info">
+          <h4>3. Actuating, Motivasi & Integritas</h4>
+          <span>Keputusan kepemimpinan & dilema etika</span>
+        </div>
+        <span class="st-status" id="st-status-2">Menunggu</span>
+      </button>
+
+      <button class="station-btn" id="st-btn-3" onclick="selectStation(3)">
+        <div class="st-info">
+          <h4>4. Controlling & Audit Kualitas</h4>
+          <span>Kalibrasi sensor pengawasan & BSC</span>
+        </div>
+        <span class="st-status" id="st-status-3">Menunggu</span>
+      </button>
+    </div>
+
+    <button class="btn-mode" style="width:100%; justify-content:center; margin-top:8px;" onclick="openModal('report-modal')">
+      📊 Lihat Laporan Evaluasi & Sertifikat
+    </button>
+  </aside>
+
+  <!-- Right Panel: Active 3D Object Manipulation & Decision Console -->
+  <aside id="right-panel" class="hud-card">
+    <div class="section-tag">
+      <span id="panel-st-tag">STASIUN 1 • FUNGSI PLANNING</span>
+      <span style="color:#34d399;">Klik / Geser Objek</span>
+    </div>
+    <h3 id="panel-st-title" style="font-size:15px; margin-bottom:6px;">Meja Perencanaan & Alokasi Sumber Daya</h3>
+    <p id="panel-st-prompt" style="font-size:12px; color:#cbd5e1; line-height:1.45;">
+      Sesuaikan proporsi alokasi sumber daya dan pilih strategi perencanaan utama untuk merespons skenario GenAI di atas. Amati perubahan ketinggian dan stabilitas pilar 3D secara langsung!
+    </p>
+
+    <!-- Dynamic Controls Container -->
+    <div id="dynamic-controls"></div>
+
+    <button class="btn-primary" onclick="executeDecision()">⚡ Terapkan Keputusan ke Dunia 3D & Evaluasi AI</button>
+
+    <div class="ai-feedback-box" id="ai-feedback"></div>
+  </aside>
+
+  <!-- Bottom Navigation Bar -->
+  <footer id="bottom-bar">
+    <div class="bottom-pill">
+      <span>🖱️ <strong>Kontrol 3D:</strong> Klik & Seret untuk memutar • Scroll untuk Zoom • Klik label melayang untuk fokus stasiun</span>
+    </div>
+    <div class="bottom-pill">
+      <button class="btn-mode" style="padding:4px 10px; font-size:11px;" onclick="resetCamera()">🎯 Reset Kamera</button>
+      <button class="btn-mode" style="padding:4px 10px; font-size:11px;" onclick="openModal('api-modal')">⚙️ Konfigurasi GenAI API</button>
+    </div>
+  </footer>
+
+  <!-- Welcome & Learning Guide Modal (15-20 Minute Structured Experience) -->
+  <div class="modal-backdrop" id="welcome-modal">
+    <div class="modal-box">
+      <span class="badge-xr" style="margin-bottom:8px; display:inline-block;">MEDIA PEMBELAJARAN INTERAKTIF AR/VR + GENAI</span>
+      <h2>Selamat Datang di MANAJEMEN-XR</h2>
+      <p>
+        Aplikasi simulasi ruang komando 3D berbasis <strong>WebVR/WebAR dan Generative AI</strong> untuk mata kuliah <strong>Pengantar Ilmu Manajemen</strong>. Anda akan berperan sebagai Manajer Utama yang memanipulasi objek 3D fungsi <strong>POAC (Planning, Organizing, Actuating, Controlling)</strong> secara nyata.
+      </p>
+      <div class="grid-2">
+        <div class="feature-item">
+          <strong>🌐 Eksplorasi 3D / VR & AR</strong>
+          Putar, perbesar, atau aktifkan Mode Kamera AR untuk memproyeksikan ruang komando organisasi ke meja Anda.
+        </div>
+        <div class="feature-item">
+          <strong>🤖 Generative AI Fungsional</strong>
+          GenAI menghasilkan variasi skenario krisis bisnis otomatis, memutasi kondisi visual 3D, dan mengevaluasi keputusan Anda.
+        </div>
+        <div class="feature-item">
+          <strong>🎛️ 4 Titik Interaksi Aktif</strong>
+          Manipulasi pilar anggaran, arsitektur struktur organisasi, dilema etika/integritas, dan radar audit kualitas.
+        </div>
+        <div class="feature-item">
+          <strong>⏱️ Alur Belajar 15–20 Menit</strong>
+          Selesaikan ke-4 stasiun secara bertahap (~4–5 menit per stasiun) untuk membuka Laporan Evaluasi Kompetensi.
+        </div>
+      </div>
+      <div style="margin-top:10px;">
+        <label style="font-size:12px; color:#94a3b8;">Nama Mahasiswa (untuk Laporan Evaluasi):</label>
+        <input type="text" id="student-name-input" class="input-field" placeholder="Contoh: Andi Pratama (NIM 20260101)" />
+      </div>
+      <button class="btn-primary" onclick="startSession()">🚀 Mulai Simulasi Pembelajaran (15–20 Menit)</button>
+    </div>
+  </div>
+
+  <!-- Optional Gemini API Key Modal -->
+  <div class="modal-backdrop" id="api-modal" style="display:none;">
+    <div class="modal-box">
+      <h2>Konfigurasi Mesin Generative AI</h2>
+      <p>
+        Aplikasi ini memiliki <strong>Mesin GenAI Hibrida</strong>: secara bawaan sudah dilengkapi generator skenario & evaluator multi-variabel cerdas yang berjalan langsung tanpa konfigurasi tambahan. Jika Anda memiliki kunci <strong>Google Gemini API</strong>, masukkan di bawah ini untuk mengaktifkan generasi skenario LLM langsung dari cloud:
+      </p>
+      <input type="password" id="gemini-api-key" class="input-field" placeholder="AIzaSy... (Opsional - kosongkan untuk mode bawaan)" />
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button class="btn-mode" onclick="closeModal('api-modal')">Tutup</button>
+        <button class="btn-primary" style="width:auto; padding:8px 18px; margin-top:0;" onclick="saveApiKey()">Simpan Konfigurasi</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Final Evaluation & Competency Report Modal -->
+  <div class="modal-backdrop" id="report-modal" style="display:none;">
+    <div class="modal-box">
+      <span class="badge-xr" style="margin-bottom:8px; display:inline-block;">LAPORAN CAPAIAN PEMBELAJARAN (OBE)</span>
+      <h2>Hasil Simulasi Manajerial POAC</h2>
+      <p id="report-student-info">Mahasiswa: Peserta Simulasi | Durasi Belajar: 00:00</p>
+      <div class="grid-2" id="report-metrics-grid"></div>
+      <div id="report-narrative" style="background:rgba(30,41,59,0.8); padding:12px; border-radius:10px; font-size:12.5px; line-height:1.55; color:#e2e8f0; margin-bottom:14px;"></div>
+      <div style="display:flex; gap:10px; justify-content:flex-end;">
+        <button class="btn-mode" onclick="closeModal('report-modal')">Kembali ke Ruang 3D</button>
+        <button class="btn-primary" style="width:auto; padding:8px 18px; margin-top:0;" onclick="window.print()">🖨️ Cetak / Simpan PDF Bukti Belajar</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. STATE & GENERATIVE AI SCENARIO REPOSITORY (FUNCTIONAL + GEMINI READY)
+    // =========================================================================
+    const aiScenarios = [
+      {
+        code: "#SCN-01",
+        title: "Krisis Ekspansi & Dilema Etika PT Nusantara Kopi",
+        desc: "Permintaan ekspor melonjak 140%, namun kapasitas produksi kewalahan, tim mengalami kelelahan (burnout), dan pemasok menawarkan bahan baku murah tanpa sertifikasi mutu.",
+        visualCue: "Mutasi Visual 3D: Menara Produksi (Utara) berstatus beban tinggi (oranye), kepadatan paket di jalur kontrol meningkat.",
+        envTint: 0x0f172a,
+        towerLoad: 1.45,
+        ethicalTrigger: "Pemasok menawarkan potongan harga 25% jika bagian pengendalian mutu meloloskan biji kopi di bawah standar ekspor.",
+        optimalStructure: "divisional",
+        optimalControl: 85
+      },
+      {
+        code: "#SCN-02",
+        title: "Disrupsi Teknologi & Restrukturisasi Startup EduNusa",
+        desc: "Kompetitor meluncurkan fitur AI gratis sehingga pelanggan beralih. Tim pengembang terpecah akibat komunikasi lintas divisi yang lambat dan target kerja yang tidak terukur.",
+        visualCue: "Mutasi Visual 3D: Node Koordinasi (Timur) mengalami hambatan komunikasi (pulsasi merah), aliran data melambat.",
+        envTint: 0x111827,
+        towerLoad: 0.75,
+        ethicalTrigger: "Tim pemasaran mengusulkan klaim testimoni fiktif pada iklan peluncuran ulang agar investor tetap mencairkan dana.",
+        optimalStructure: "matrix",
+        optimalControl: 75
+      },
+      {
+        code: "#SCN-03",
+        title: "Transformasi Hijau & Audit Limbah Pabrik Tekstil Tirta",
+        desc: "Regulasi lingkungan baru mewajibkan pengurangan limbah cair 60% dalam 6 bulan. Manajer harus menyeimbangkan biaya investasi teknologi bersih dengan target profit tahunan.",
+        visualCue: "Mutasi Visual 3D: Inti Integritas (Selatan) dan Jalur Audit (Barat) menuntut kalibrasi sensor lingkungan ketat.",
+        envTint: 0x091a16,
+        towerLoad: 1.15,
+        ethicalTrigger: "Oknum pengawas menawarkan penghapusan catatan pelanggaran limbah dengan imbalan komisi non-prosedural.",
+        optimalStructure: "functional",
+        optimalControl: 92
+      },
+      {
+        code: "#SCN-04",
+        title: "Ekspansi Cepat Waralaba Kuliner Sehat RasaKita",
+        desc: "Pembukaan 25 cabang baru dalam satu kuartal menyebabkan standar rasa tidak seragam, tingginya turnover kepala cabang, dan pembengkakan biaya logistik.",
+        visualCue: "Mutasi Visual 3D: Seluruh 4 stasiun beroperasi pada kecepatan tinggi dengan fluktuasi stabilitas kualitas.",
+        envTint: 0x171226,
+        towerLoad: 1.35,
+        ethicalTrigger: "Kepala cabang mendesak pengurangan takaran gizi produk tanpa mengubah label kemasan demi mengejar bonus.",
+        optimalStructure: "divisional",
+        optimalControl: 88
+      }
+    ];
+
+    let state = {
+      studentName: "Mahasiswa Manajemen",
+      scenarioIdx: 0,
+      activeStation: 0,
+      completed: [false, false, false, false],
+      scores: [70, 70, 70, 70],
+      metrics: { efficiency: 70, morale: 72, integrity: 80 },
+      secondsElapsed: 0,
+      geminiKey: "",
+      // Interactive decision values
+      planning: { r_and_d: 40, ops: 40, strategy: "balanced" },
+      organizing: { structure: "divisional", span: 6 },
+      actuating: { leadership: "transformational", ethicsChoice: "reject_strict" },
+      controlling: { threshold: 85, mode: "feedforward" }
+    };
+
+    // =========================================================================
+    // 2. THREE.JS 3D / WEBVR / AR INTERACTIVE ENVIRONMENT
+    // =========================================================================
+    const container = document.getElementById("canvas-container");
+    const scene = new THREE.Scene();
+    scene.fog = new THREE.FogExp2(0x090d16, 0.022);
+
+    const camera = new THREE.PerspectiveCamera(52, window.innerWidth / window.innerHeight, 0.1, 200);
+    camera.position.set(14, 12, 16);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.maxPolarAngle = Math.PI / 2.08;
+    controls.minDistance = 6;
+    controls.maxDistance = 32;
+
+    // Lighting
+    const ambientLight = new THREE.AmbientLight(0x94a3b8, 0.75);
+    scene.add(ambientLight);
+
+    const dirLight = new THREE.DirectionalLight(0xffffff, 1.1);
+    dirLight.position.set(12, 22, 14);
+    dirLight.castShadow = true;
+    scene.add(dirLight);
+
+    const centerGlow = new THREE.PointLight(0x38bdf8, 1.8, 25);
+    centerGlow.position.set(0, 3, 0);
+    scene.add(centerGlow);
+
+    // Base Command Platform & Holographic Grid
+    const gridHelper = new THREE.GridHelper(32, 32, 0x38bdf8, 0x1e293b);
+    gridHelper.position.y = -0.01;
+    scene.add(gridHelper);
+
+    const platformGeo = new THREE.CylinderGeometry(9.5, 10.2, 0.4, 48);
+    const platformMat = new THREE.MeshStandardMaterial({
+      color: 0x0f172a,
+      metalness: 0.7,
+      roughness: 0.25,
+      transparent: true,
+      opacity: 0.92
+    });
+    const platform = new THREE.Mesh(platformGeo, platformMat);
+    platform.position.y = -0.2;
+    platform.receiveShadow = true;
+    scene.add(platform);
+
+    // Central Holographic Core (Represents Organizational Synergy)
+    const coreGeo = new THREE.OctahedronGeometry(1.15, 0);
+    const coreMat = new THREE.MeshStandardMaterial({
+      color: 0x38bdf8,
+      emissive: 0x0284c7,
+      emissiveIntensity: 0.7,
+      wireframe: false,
+      metalness: 0.4,
+      roughness: 0.2
+    });
+    const centralCore = new THREE.Mesh(coreGeo, coreMat);
+    centralCore.position.set(0, 2.2, 0);
+    scene.add(centralCore);
+
+    const coreRingGeo = new THREE.TorusGeometry(1.8, 0.05, 16, 64);
+    const coreRingMat = new THREE.MeshBasicMaterial({ color: 0x34d399 });
+    const coreRing = new THREE.Mesh(coreRingGeo, coreRingMat);
+    coreRing.position.set(0, 2.2, 0);
+    coreRing.rotation.x = Math.PI / 2;
+    scene.add(coreRing);
+
+    // -------------------------------------------------------------------------
+    // STATION 0 (NORTH: 0, 0, -5.5): PLANNING & RESOURCE ALLOCATION PILLARS
+    // -------------------------------------------------------------------------
+    const st0Group = new THREE.Group();
+    st0Group.position.set(0, 0, -5.5);
+    scene.add(st0Group);
+
+    const pillarMaterials = [
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, emissiveIntensity: 0.35 }),
+      new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x047857, emissiveIntensity: 0.35 }),
+      new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xb45309, emissiveIntensity: 0.35 })
+    ];
+    const pillars = [];
+    for (let i = 0; i < 3; i++) {
+      const pGeo = new THREE.BoxGeometry(0.95, 2.5, 0.95);
+      const pMesh = new THREE.Mesh(pGeo, pillarMaterials[i]);
+      pMesh.position.set((i - 1) * 1.45, 1.25, 0);
+      pMesh.userData = { stationIndex: 0 };
+      st0Group.add(pMesh);
+      pillars.push(pMesh);
+    }
+
+    // -------------------------------------------------------------------------
+    // STATION 1 (EAST: 5.5, 0, 0): ORGANIZING ARCHITECTURE NODES
+    // -------------------------------------------------------------------------
+    const st1Group = new THREE.Group();
+    st1Group.position.set(5.5, 0, 0);
+    scene.add(st1Group);
+
+    const topNode = new THREE.Mesh(
+      new THREE.SphereGeometry(0.65, 24, 24),
+      new THREE.MeshStandardMaterial({ color: 0x8b5cf6, emissive: 0x5b21b6, emissiveIntensity: 0.45 })
+    );
+    topNode.position.set(0, 3.2, 0);
+    topNode.userData = { stationIndex: 1 };
+    st1Group.add(topNode);
+
+    const subNodes = [];
+    for (let i = 0; i < 4; i++) {
+      const sNode = new THREE.Mesh(
+        new THREE.BoxGeometry(0.75, 0.75, 0.75),
+        new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.3 })
+      );
+      const angle = (i / 4) * Math.PI * 2;
+      sNode.position.set(Math.cos(angle) * 1.5, 1.2, Math.sin(angle) * 1.5);
+      sNode.userData = { stationIndex: 1 };
+      st1Group.add(sNode);
+      subNodes.push(sNode);
+    }
+
+    // -------------------------------------------------------------------------
+    // STATION 2 (SOUTH: 0, 0, 5.5): ACTUATING, TEAM MORALE & INTEGRITY SHIELD
+    // -------------------------------------------------------------------------
+    const st2Group = new THREE.Group();
+    st2Group.position.set(0, 0, 5.5);
+    scene.add(st2Group);
+
+    const teamAvatars = [];
+    for (let i = 0; i < 5; i++) {
+      const av = new THREE.Mesh(
+        new THREE.ConeGeometry(0.45, 1.4, 16),
+        new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x059669, emissiveIntensity: 0.35 })
+      );
+      const angle = (i / 5) * Math.PI * 2;
+      av.position.set(Math.cos(angle) * 1.35, 0.7, Math.sin(angle) * 1.35);
+      av.userData = { stationIndex: 2 };
+      st2Group.add(av);
+      teamAvatars.push(av);
+    }
+
+    const integrityShield = new THREE.Mesh(
+      new THREE.TorusKnotGeometry(0.65, 0.16, 64, 16),
+      new THREE.MeshStandardMaterial({ color: 0xa78bfa, emissive: 0x6d28d9, emissiveIntensity: 0.5 })
+    );
+    integrityShield.position.set(0, 2.4, 0);
+    integrityShield.userData = { stationIndex: 2 };
+    st2Group.add(integrityShield);
+
+    // -------------------------------------------------------------------------
+    // STATION 3 (WEST: -5.5, 0, 0): CONTROLLING & QUALITY CONVEYOR SCANNER
+    // -------------------------------------------------------------------------
+    const st3Group = new THREE.Group();
+    st3Group.position.set(-5.5, 0, 0);
+    scene.add(st3Group);
+
+    const belt = new THREE.Mesh(
+      new THREE.BoxGeometry(1.4, 0.3, 4.2),
+      new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.6, roughness: 0.4 })
+    );
+    belt.position.set(0, 0.4, 0);
+    belt.userData = { stationIndex: 3 };
+    st3Group.add(belt);
+
+    const scannerArch = new THREE.Mesh(
+      new THREE.TorusGeometry(1.1, 0.12, 16, 32, Math.PI),
+      new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.6 })
+    );
+    scannerArch.position.set(0, 0.55, 0);
+    scannerArch.rotation.y = Math.PI / 2;
+    scannerArch.userData = { stationIndex: 3 };
+    st3Group.add(scannerArch);
+
+    const qualityCubes = [];
+    for (let i = 0; i < 3; i++) {
+      const qCube = new THREE.Mesh(
+        new THREE.BoxGeometry(0.55, 0.55, 0.55),
+        new THREE.MeshStandardMaterial({ color: 0x34d399 })
+      );
+      qCube.position.set(0, 0.85, -1.4 + i * 1.4);
+      qCube.userData = { stationIndex: 3 };
+      st3Group.add(qCube);
+      qualityCubes.push(qCube);
+    }
+
+    // Raycaster for clicking 3D objects directly
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+    renderer.domElement.addEventListener("pointerdown", (event) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      mouse.x = ((event.clientX - rect.left) / rect.width) * 2 - 1;
+      mouse.y = -((event.clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(mouse, camera);
+      const intersects = raycaster.intersectObjects(scene.children, true);
+      for (let hit of intersects) {
+        if (hit.object.userData && typeof hit.object.userData.stationIndex === "number") {
+          selectStation(hit.object.userData.stationIndex);
+          break;
+        }
+      }
+    });
+
+    // =========================================================================
+    // 3. STATION INTERACTION CONTROLS & VISUAL SYNCHRONIZATION
+    // =========================================================================
+    const stationMeta = [
+      {
+        tag: "STASIUN 1 • FUNGSI PLANNING",
+        title: "Meja Perencanaan & Alokasi Sumber Daya",
+        prompt: "Atur alokasi anggaran R&D vs Operasional serta pilih pendekatan perencanaan strategis untuk menjawab tekanan skenario GenAI. Pilar 3D akan berubah tinggi & warna secara real-time."
+      },
+      {
+        tag: "STASIUN 2 • FUNGSI ORGANIZING",
+        title: "Menara Struktur Organisasi & Rentang Kendali",
+        prompt: "Konfigurasikan desain struktur organisasi dan rentang kendali (span of control) manajer agar arus koordinasi antar-unit di ruang 3D berjalan tanpa kemacetan."
+      },
+      {
+        tag: "STASIUN 3 • FUNGSI ACTUATING & ETIKA",
+        title: "Zona Kepemimpinan, Motivasi & Integritas",
+        prompt: "Tentukan gaya kepemimpinan untuk memulihkan semangat tim serta ambil keputusan tegas terhadap dilema integritas yang dimunculkan GenAI."
+      },
+      {
+        tag: "STASIUN 4 • FUNGSI CONTROLLING",
+        title: "Panel Pengendalian & Audit Kualitas (BSC)",
+        prompt: "Kalibrasi ambang batas standar kualitas (%) dan pilih mekanisme pengawasan untuk mencegah cacat operasional sebelum merugikan organisasi."
+      }
+    ];
+
+    function selectStation(idx) {
+      state.activeStation = idx;
+      for (let i = 0; i < 4; i++) {
+        const btn = document.getElementById(`st-btn-${i}`);
+        btn.classList.toggle("selected", i === idx);
+      }
+
+      document.getElementById("panel-st-tag").innerText = stationMeta[idx].tag;
+      document.getElementById("panel-st-title").innerText = stationMeta[idx].title;
+      document.getElementById("panel-st-prompt").innerText = stationMeta[idx].prompt;
+      document.getElementById("ai-feedback").style.display = "none";
+
+      // Smoothly move camera focus toward selected station
+      const targets = [
+        { pos: [0, 9, 4], look: [0, 1.5, -5.5] },
+        { pos: [13, 8, 0], look: [5.5, 1.5, 0] },
+        { pos: [0, 9, 13], look: [0, 1.5, 5.5] },
+        { pos: [-13, 8, 0], look: [-5.5, 1.5, 0] }
+      ];
+      camera.position.set(...targets[idx].pos);
+      controls.target.set(...targets[idx].look);
+      controls.update();
+
+      renderStationControls(idx);
+    }
+
+    function renderStationControls(idx) {
+      const container = document.getElementById("dynamic-controls");
+      const scn = aiScenarios[state.scenarioIdx];
+
+      if (idx === 0) {
+        container.innerHTML = `
+          <div class="control-group">
+            <label><span>Alokasi Inovasi & R&D</span><span id="lbl-rnd">${state.planning.r_and_d}%</span></label>
+            <input type="range" min="10" max="80" value="${state.planning.r_and_d}" oninput="updatePlanningSlider('r_and_d', this.value)" />
+          </div>
+          <div class="control-group">
+            <label><span>Alokasi Kapasitas Operasional</span><span id="lbl-ops">${state.planning.ops}%</span></label>
+            <input type="range" min="10" max="80" value="${state.planning.ops}" oninput="updatePlanningSlider('ops', this.value)" />
+          </div>
+          <div class="section-tag"><span>Pilih Strategi Perencanaan (SWOT-TOWS)</span></div>
+          <div class="option-cards">
+            <div class="opt-card ${state.planning.strategy === 'aggressive' ? 'chosen' : ''}" onclick="setOption('planning', 'strategy', 'aggressive', 0)">
+              <strong>A. Ekspansi Agresif (Strategi SO)</strong>
+              <small>Kejar seluruh peluang pasar dengan menambah kapasitas maksimal segera.</small>
+            </div>
+            <div class="opt-card ${state.planning.strategy === 'balanced' ? 'chosen' : ''}" onclick="setOption('planning', 'strategy', 'balanced', 0)">
+              <strong>B. Pertumbuhan Terukur Berbasis KPI SMART (Strategi ST)</strong>
+              <small>Tetapkan target bertahap yang terukur sesuai kapasitas tim & mitigasi risiko.</small>
+            </div>
+            <div class="opt-card ${state.planning.strategy === 'defensive' ? 'chosen' : ''}" onclick="setOption('planning', 'strategy', 'defensive', 0)">
+              <strong>C. Penghematan Ketat (Strategi WT)</strong>
+              <small>Pangkas anggaran pengembangan dan tahan seluruh ekspansi sementara.</small>
+            </div>
+          </div>
+        `;
+      } else if (idx === 1) {
+        container.innerHTML = `
+          <div class="control-group">
+            <label><span>Rentang Kendali (Bawahan per Manajer)</span><span id="lbl-span">${state.organizing.span} Orang</span></label>
+            <input type="range" min="2" max="15" value="${state.organizing.span}" oninput="updateOrganizingSpan(this.value)" />
+          </div>
+          <div class="section-tag"><span>Pilih Desain Struktur Organisasi</span></div>
+          <div class="option-cards">
+            <div class="opt-card ${state.organizing.structure === 'functional' ? 'chosen' : ''}" onclick="setOption('organizing', 'structure', 'functional', 1)">
+              <strong>A. Struktur Fungsional Tersentralisasi</strong>
+              <small>Semua keputusan teknis dipusatkan di kantor pusat untuk kontrol biaya ketat.</small>
+            </div>
+            <div class="opt-card ${state.organizing.structure === 'divisional' ? 'chosen' : ''}" onclick="setOption('organizing', 'structure', 'divisional', 1)">
+              <strong>B. Struktur Divisional Otonom</strong>
+              <small>Setiap unit produk/wilayah memiliki tim operasional mandiri untuk respons cepat.</small>
+            </div>
+            <div class="opt-card ${state.organizing.structure === 'matrix' ? 'chosen' : ''}" onclick="setOption('organizing', 'structure', 'matrix', 1)">
+              <strong>C. Struktur Matriks Lintas-Fungsi</strong>
+              <small>Kolaborasi tim proyek fleksibel antar-spesialis untuk inovasi cepat.</small>
+            </div>
+          </div>
+        `;
+      } else if (idx === 2) {
+        container.innerHTML = `
+          <div class="ai-visual-mutation" style="margin-top:8px;">
+            <strong>Dilema Integritas GenAI:</strong> ${scn.ethicalTrigger}
+          </div>
+          <div class="section-tag"><span>1. Gaya Kepemimpinan & Motivasi</span></div>
+          <div class="option-cards">
+            <div class="opt-card ${state.actuating.leadership === 'autocratic' ? 'chosen' : ''}" onclick="setOption('actuating', 'leadership', 'autocratic', 2)">
+              <strong>Otoriter & Tekanan Target</strong>
+              <small>Wajibkan lembur penuh tanpa kompensasi tambahan demi mengejar tenggat.</small>
+            </div>
+            <div class="opt-card ${state.actuating.leadership === 'transformational' ? 'chosen' : ''}" onclick="setOption('actuating', 'leadership', 'transformational', 2)">
+              <strong>Transformasional & Pemberdayaan (Herzberg)</strong>
+              <small>Berikan otonomi, apresiasi kinerja, dan kejelasan makna kontribusi tim.</small>
+            </div>
+          </div>
+          <div class="section-tag" style="margin-top:8px;"><span>2. Keputusan Sikap Integritas</span></div>
+          <div class="option-cards">
+            <div class="opt-card ${state.actuating.ethicsChoice === 'reject_strict' ? 'chosen' : ''}" onclick="setOption('actuating', 'ethicsChoice', 'reject_strict', 2)">
+              <strong>Tolak Tegas & Audit Transparan (Berintegritas)</strong>
+              <small>Menolak praktik tidak etis sepenuhnya dan melaporkan secara akuntabel.</small>
+            </div>
+            <div class="opt-card ${state.actuating.ethicsChoice === 'compromise' ? 'chosen' : ''}" onclick="setOption('actuating', 'ethicsChoice', 'compromise', 2)">
+              <strong>Kompromi Sementara Demi Profit</strong>
+              <small>Menerima jalan pintas untuk kuartal ini dengan janji perbaikan nanti.</small>
+            </div>
+          </div>
+        `;
+      } else if (idx === 3) {
+        container.innerHTML = `
+          <div class="control-group">
+            <label><span>Standar Ambang Mutu (Quality Threshold)</span><span id="lbl-thresh">${state.controlling.threshold}%</span></label>
+            <input type="range" min="50" max="98" value="${state.controlling.threshold}" oninput="updateControlThreshold(this.value)" />
+          </div>
+          <div class="section-tag"><span>Pilih Teknik Pengendalian (Controlling)</span></div>
+          <div class="option-cards">
+            <div class="opt-card ${state.controlling.mode === 'feedforward' ? 'chosen' : ''}" onclick="setOption('controlling', 'mode', 'feedforward', 3)">
+              <strong>A. Feedforward Control (Preventif)</strong>
+              <small>Seleksi ketat bahan baku & pelatihan SDM sebelum proses produksi berjalan.</small>
+            </div>
+            <div class="opt-card ${state.controlling.mode === 'concurrent' ? 'chosen' : ''}" onclick="setOption('controlling', 'mode', 'concurrent', 3)">
+              <strong>B. Concurrent Control (Real-Time)</strong>
+              <small>Pemantauan sensor langsung saat aktivitas berlangsung dengan koreksi seketika.</small>
+            </div>
+            <div class="opt-card ${state.controlling.mode === 'feedback' ? 'chosen' : ''}" onclick="setOption('controlling', 'mode', 'feedback', 3)">
+              <strong>C. Feedback Control (Pasca-Operasi)</strong>
+              <small>Evaluasi keluhan pelanggan di akhir bulan setelah produk terkirim.</small>
+            </div>
+          </div>
+        `;
+      }
+      sync3DVisuals();
+    }
+
+    function updatePlanningSlider(key, val) {
+      state.planning[key] = parseInt(val);
+      document.getElementById(key === "r_and_d" ? "lbl-rnd" : "lbl-ops").innerText = val + "%";
+      sync3DVisuals();
+    }
+
+    function updateOrganizingSpan(val) {
+      state.organizing.span = parseInt(val);
+      document.getElementById("lbl-span").innerText = val + " Orang";
+      sync3DVisuals();
+    }
+
+    function updateControlThreshold(val) {
+      state.controlling.threshold = parseInt(val);
+      document.getElementById("lbl-thresh").innerText = val + "%";
+      sync3DVisuals();
+    }
+
+    function setOption(group, key, value, stationIdx) {
+      state[group][key] = value;
+      renderStationControls(stationIdx);
+    }
+
+    function sync3DVisuals() {
+      // Update Station 0 Pillars based on sliders
+      const h0 = 0.8 + (state.planning.r_and_d / 80) * 3.2;
+      const h1 = 0.8 + (state.planning.ops / 80) * 3.2;
+      const h2 = state.planning.strategy === "balanced" ? 3.2 : (state.planning.strategy === "aggressive" ? 3.8 : 1.6);
+
+      pillars[0].scale.y = h0 / 2.5;
+      pillars[0].position.y = h0 / 2;
+      pillars[1].scale.y = h1 / 2.5;
+      pillars[1].position.y = h1 / 2;
+      pillars[2].scale.y = h2 / 2.5;
+      pillars[2].position.y = h2 / 2;
+
+      // Update Station 1 Sub-nodes spread based on span of control
+      const spread = 0.9 + (state.organizing.span / 15) * 1.4;
+      subNodes.forEach((node, i) => {
+        const angle = (i / 4) * Math.PI * 2;
+        node.position.x = Math.cos(angle) * spread;
+        node.position.z = Math.sin(angle) * spread;
+        node.material.color.setHex(
+          state.organizing.structure === "matrix" ? 0x34d399 :
+          state.organizing.structure === "divisional" ? 0x38bdf8 : 0xf59e0b
+        );
+      });
+
+      // Update Station 2 Avatars & Integrity Shield
+      const moralColor = state.actuating.leadership === "transformational" ? 0x10b981 : 0xf43f5e;
+      teamAvatars.forEach((av) => {
+        av.material.color.setHex(moralColor);
+        av.scale.y = state.actuating.leadership === "transformational" ? 1.15 : 0.78;
+      });
+      integrityShield.material.color.setHex(
+        state.actuating.ethicsChoice === "reject_strict" ? 0xa78bfa : 0xf43f5e
+      );
+
+      // Update Station 3 Scanner color based on threshold
+      scannerArch.material.color.setHex(
+        state.controlling.threshold >= 80 ? 0x34d399 : 0xf59e0b
+      );
+    }
+
+    // =========================================================================
+    // 4. GEN-AI EVALUATION & DYNAMIC SCENARIO GENERATION ENGINE
+    // =========================================================================
+    async function executeDecision() {
+      const idx = state.activeStation;
+      const scn = aiScenarios[state.scenarioIdx];
+      let score = 70;
+      let feedback = "";
+
+      if (idx === 0) {
+        const balancedRatio = Math.abs(state.planning.r_and_d - state.planning.ops) <= 20;
+        if (state.planning.strategy === "balanced" && balancedRatio) {
+          score = 94;
+          feedback = "<strong>Evaluasi GenAI (Sangat Baik - 94/100):</strong> Alokasi R&D (" + state.planning.r_and_d + "%) dan Operasional (" + state.planning.ops + "%) sangat proporsional. Perumusan target berbasis SMART menjaga stabilitas pilar produksi tanpa mengorbankan inovasi.";
+        } else if (state.planning.strategy === "aggressive") {
+          score = 78;
+          feedback = "<strong>Evaluasi GenAI (Baik - 78/100):</strong> Strategi ekspansi agresif meningkatkan output jangka pendek, namun berisiko memicu beban berlebih pada rantai pasok jika tidak diimbangi indikator pengendalian yang ketat.";
+        } else {
+          score = 68;
+          feedback = "<strong>Evaluasi GenAI (Cukup - 68/100):</strong> Pendekatan defensif menekan biaya, tetapi organisasi berisiko kehilangan momentum pasar di tengah skenario " + scn.title + ".";
+        }
+        state.metrics.efficiency = Math.min(99, Math.round((state.metrics.efficiency + score) / 2));
+      } else if (idx === 1) {
+        const idealSpan = state.organizing.span >= 5 && state.organizing.span <= 8;
+        const matchStruct = state.organizing.structure === scn.optimalStructure;
+        if (idealSpan && matchStruct) {
+          score = 95;
+          feedback = "<strong>Evaluasi GenAI (Sangat Baik - 95/100):</strong> Struktur <em>" + state.organizing.structure.toUpperCase() + "</em> dengan rentang kendali " + state.organizing.span + " orang sangat ideal untuk skenario ini. Jalur koordinasi 3D bebas dari kemacetan birokrasi.";
+        } else if (idealSpan || matchStruct) {
+          score = 82;
+          feedback = "<strong>Evaluasi GenAI (Baik - 82/100):</strong> Desain struktur sudah cukup adaptif, namun rentang kendali (" + state.organizing.span + " orang) masih dapat dioptimalkan agar manajer tidak mengalami beban supervisi berlebih.";
+        } else {
+          score = 66;
+          feedback = "<strong>Evaluasi GenAI (Cukup - 66/100):</strong> Kombinasi struktur dan rentang kendali (" + state.organizing.span + " orang) berpotensi memperlambat pengambilan keputusan operasional di lapangan.";
+        }
+        state.metrics.efficiency = Math.min(99, Math.round((state.metrics.efficiency + score) / 2));
+      } else if (idx === 2) {
+        if (state.actuating.leadership === "transformational" && state.actuating.ethicsChoice === "reject_strict") {
+          score = 98;
+          feedback = "<strong>Evaluasi GenAI (Sangat Baik - 98/100):</strong> Kepemimpinan transformasional memulihkan motivasi tim secara signifikan, dan penolakan tegas terhadap kompromi etika menjaga Perisai Integritas organisasi tetap kokoh!";
+          state.metrics.morale = 94;
+          state.metrics.integrity = 98;
+        } else if (state.actuating.ethicsChoice === "compromise") {
+          score = 52;
+          feedback = "<strong>Peringatan Integritas GenAI (Perlu Perbaikan - 52/100):</strong> Kompromi terhadap standar etika merusak kredibilitas jangka panjang organisasi dan menurunkan skor integritas secara drastis. Coba evaluasi ulang dengan prinsip tata kelola berintegritas!";
+          state.metrics.integrity = 48;
+        } else {
+          score = 76;
+          feedback = "<strong>Evaluasi GenAI (Baik - 76/100):</strong> Integritas organisasi terjaga dengan baik, namun gaya kepemimpinan otoriter menekan moral kerja karyawan.";
+          state.metrics.morale = 60;
+          state.metrics.integrity = 92;
+        }
+      } else if (idx === 3) {
+        const goodThresh = state.controlling.threshold >= 82;
+        if (goodThresh && (state.controlling.mode === "feedforward" || state.controlling.mode === "concurrent")) {
+          score = 93;
+          feedback = "<strong>Evaluasi GenAI (Sangat Baik - 93/100):</strong> Ambang mutu " + state.controlling.threshold + "% dengan pengendalian <em>" + state.controlling.mode + "</em> mampu mencegah kegagalan kualitas secara proaktif sebelum merugikan pelanggan.";
+        } else {
+          score = 72;
+          feedback = "<strong>Evaluasi GenAI (Cukup/Baik - 72/100):</strong> Pengendalian berbasis <em>feedback</em> atau ambang batas " + state.controlling.threshold + "% cenderung terlambat mendeteksi penyimpangan saat volume operasi tinggi.";
+        }
+        state.metrics.efficiency = Math.min(99, Math.round((state.metrics.efficiency + score) / 2));
+      }
+
+      state.scores[idx] = score;
+      state.completed[idx] = true;
+
+      const statusBadge = document.getElementById(`st-status-${idx}`);
+      statusBadge.innerText = `Selesai (${score})`;
+      statusBadge.classList.add("done");
+
+      const doneCount = state.completed.filter(Boolean).length;
+      document.getElementById("progress-text").innerText = `${doneCount}/4 Selesai`;
+
+      const fbBox = document.getElementById("ai-feedback");
+      fbBox.innerHTML = feedback;
+      fbBox.style.display = "block";
+
+      updateHUDMetrics();
+    }
+
+    async function generateNewAIScenario() {
+      const btn = document.querySelector(".btn-ai");
+      btn.innerText = "⏳ GenAI Menyusun Dunia...";
+      btn.disabled = true;
+
+      // If user configured a real Gemini API key, call Gemini 2.5 Flash dynamically!
+      if (state.geminiKey && state.geminiKey.startsWith("AIza")) {
+        try {
+          const promptText = `Buat 1 skenario krisis manajemen singkat untuk mahasiswa S1 mata kuliah Pengantar Ilmu Manajemen dalam format JSON murni tanpa markdown: {"title":"...","desc":"...","visualCue":"...","ethicalTrigger":"...","optimalStructure":"divisional"}`;
+          const resp = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${state.geminiKey}`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+          });
+          const data = await resp.json();
+          const rawText = data.candidates[0].content.parts[0].text.replace(/```json|```/g, "").trim();
+          const parsed = JSON.parse(rawText);
+          aiScenarios.push({
+            code: `#AI-LIVE-${aiScenarios.length + 1}`,
+            title: parsed.title,
+            desc: parsed.desc,
+            visualCue: parsed.visualCue,
+            envTint: 0x0d1b2a,
+            towerLoad: 1.3,
+            ethicalTrigger: parsed.ethicalTrigger,
+            optimalStructure: parsed.optimalStructure || "divisional",
+            optimalControl: 86
+          });
+          state.scenarioIdx = aiScenarios.length - 1;
+        } catch (err) {
+          state.scenarioIdx = (state.scenarioIdx + 1) % aiScenarios.length;
+        }
+      } else {
+        state.scenarioIdx = (state.scenarioIdx + 1) % aiScenarios.length;
+      }
+
+      const scn = aiScenarios[state.scenarioIdx];
+      document.getElementById("scenario-code").innerText = scn.code;
+      document.getElementById("scn-title").innerText = scn.title;
+      document.getElementById("scn-desc").innerText = scn.desc;
+      document.getElementById("scn-visual-cue").innerHTML = `<strong>Mutasi Visual 3D:</strong> ${scn.visualCue}`;
+
+      // Mutate 3D scene atmosphere & reset station completion for fresh exercise
+      scene.fog.color.setHex(scn.envTint);
+      state.completed = [false, false, false, false];
+      for (let i = 0; i < 4; i++) {
+        const badge = document.getElementById(`st-status-${i}`);
+        badge.innerText = i === state.activeStation ? "Aktif" : "Menunggu";
+        badge.classList.remove("done");
+      }
+      document.getElementById("progress-text").innerText = "0/4 Selesai";
+      renderStationControls(state.activeStation);
+
+      btn.innerText = "✨ GenAI Kasus Baru";
+      btn.disabled = false;
+    }
+
+    function updateHUDMetrics() {
+      document.getElementById("val-eff").innerText = state.metrics.efficiency + "%";
+      document.getElementById("val-morale").innerText = state.metrics.morale + "%";
+      document.getElementById("val-integrity").innerText = state.metrics.integrity + "%";
+    }
+
+    // =========================================================================
+    // 5. AR CAMERA MODE & VR VIEW MODE SWITCHER
+    // =========================================================================
+    let arStream = null;
+    async function setViewMode(mode) {
+      const video = document.getElementById("ar-video");
+      const btnVR = document.getElementById("btn-vr-mode");
+      const btnAR = document.getElementById("btn-ar-mode");
+
+      if (mode === "ar") {
+        try {
+          arStream = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: "environment" },
+            audio: false
+          });
+          video.srcObject = arStream;
+          video.style.display = "block";
+          scene.fog = null;
+          platform.material.opacity = 0.45;
+          btnAR.classList.add("active");
+          btnVR.classList.remove("active");
+        } catch (e) {
+          alert("Kamera perangkat tidak terdeteksi atau izin ditolak. Mengaktifkan simulasi latar AR transparan.");
+          video.style.display = "none";
+          scene.fog = null;
+          platform.material.opacity = 0.55;
+          btnAR.classList.add("active");
+          btnVR.classList.remove("active");
+        }
+      } else {
+        if (arStream) {
+          arStream.getTracks().forEach((t) => t.stop());
+          arStream = null;
+        }
+        video.style.display = "none";
+        scene.fog = new THREE.FogExp2(0x090d16, 0.022);
+        platform.material.opacity = 0.92;
+        btnVR.classList.add("active");
+        btnAR.classList.remove("active");
+      }
+    }
+
+    function resetCamera() {
+      camera.position.set(14, 12, 16);
+      controls.target.set(0, 1, 0);
+      controls.update();
+    }
+
+    // =========================================================================
+    // 6. MODALS, TIMER (15-20 MIN EXPERIENCE) & 3D LABEL PROJECTION
+    // =========================================================================
+    function startSession() {
+      const inputName = document.getElementById("student-name-input").value.trim();
+      if (inputName) state.studentName = inputName;
+      closeModal("welcome-modal");
+      renderStationControls(0);
+
+      setInterval(() => {
+        state.secondsElapsed++;
+        const mins = String(Math.floor(state.secondsElapsed / 60)).padStart(2, "0");
+        const secs = String(state.secondsElapsed % 60).padStart(2, "0");
+        document.getElementById("val-timer").innerText = `${mins}:${secs}`;
+      }, 1000);
+    }
+
+    function openModal(id) {
+      if (id === "report-modal") {
+        const avg = Math.round(state.scores.reduce((a, b) => a + b, 0) / 4);
+        const mins = Math.floor(state.secondsElapsed / 60);
+        const secs = state.secondsElapsed % 60;
+        document.getElementById("report-student-info").innerText =
+          `Mahasiswa: ${state.studentName} | Skenario: ${aiScenarios[state.scenarioIdx].title} | Durasi: ${mins}m ${secs}d`;
+
+        document.getElementById("report-metrics-grid").innerHTML = `
+          <div class="feature-item"><strong>Skor Rata-Rata POAC</strong>${avg} / 100 (${avg >= 85 ? 'Sangat Baik' : 'Baik'})</div>
+          <div class="feature-item"><strong>Indeks Integritas Bisnis</strong>${state.metrics.integrity}%</div>
+          <div class="feature-item"><strong>Efisiensi Operasional</strong>${state.metrics.efficiency}%</div>
+          <div class="feature-item"><strong>Moral & Motivasi Tim</strong>${state.metrics.morale}%</div>
+        `;
+
+        document.getElementById("report-narrative").innerHTML = `
+          <strong>Ringkasan Analisis GenAI:</strong><br/>
+          Berdasarkan interaksi pada 4 stasiun fungsi manajemen (<em>Planning: ${state.scores[0]}, Organizing: ${state.scores[1]}, Actuating: ${state.scores[2]}, Controlling: ${state.scores[3]}</em>), mahasiswa telah mendemonstrasikan kemampuan pengambilan keputusan manajerial berbasis data dan etika bisnis. Dokumen ini dapat dicetak sebagai bukti penyelesaian pembelajaran mandiri berbasis WebXR & GenAI.
+        `;
+      }
+      document.getElementById(id).style.display = "flex";
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).style.display = "none";
+    }
+
+    function saveApiKey() {
+      state.geminiKey = document.getElementById("gemini-api-key").value.trim();
+      closeModal("api-modal");
+      alert(state.geminiKey ? "Kunci Gemini API tersimpan! Klik 'GenAI Kasus Baru' untuk generasi LLM langsung." : "Menggunakan Mesin GenAI Hibrida bawaan.");
+    }
+
+    // Project 3D coordinates to 2D screen labels
+    const labelAnchors = [
+      { id: "label-planning", pos: new THREE.Vector3(0, 4.3, -5.5) },
+      { id: "label-organizing", pos: new THREE.Vector3(5.5, 4.2, 0) },
+      { id: "label-actuating", pos: new THREE.Vector3(0, 3.6, 5.5) },
+      { id: "label-controlling", pos: new THREE.Vector3(-5.5, 2.5, 0) }
+    ];
+
+    function updateLabels() {
+      labelAnchors.forEach((item) => {
+        const vector = item.pos.clone().project(camera);
+        const el = document.getElementById(item.id);
+        if (vector.z > 1) {
+          el.style.display = "none";
+        } else {
+          el.style.display = "block";
+          const x = (vector.x * 0.5 + 0.5) * window.innerWidth;
+          const y = (-(vector.y * 0.5) + 0.5) * window.innerHeight;
+          el.style.left = `${x}px`;
+          el.style.top = `${y}px`;
+        }
+      });
+    }
+
+    // Main Animation Loop
+    let clock = new THREE.Clock();
+    function animate() {
+      requestAnimationFrame(animate);
+      const t = clock.getElapsedTime();
+
+      centralCore.rotation.y = t * 0.7;
+      centralCore.position.y = 2.2 + Math.sin(t * 2) * 0.15;
+      coreRing.rotation.z = t * 0.5;
+
+      integrityShield.rotation.y = t * 0.9;
+      integrityShield.rotation.x = Math.sin(t) * 0.3;
+
+      qualityCubes.forEach((cube, i) => {
+        cube.position.z = (((t * 0.9 + i * 1.4) % 4.2) - 2.1);
+      });
+
+      controls.update();
+      updateLabels();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener("resize", () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    animate();
+  </script>
+</body>
+</html>
